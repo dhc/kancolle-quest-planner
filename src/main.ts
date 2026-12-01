@@ -129,6 +129,7 @@ app.innerHTML = `
       </select>
     </div>
 
+    <label><input type="checkbox" id="limitedOnly" />期間限定のみ（全周期）</label>
     <div class="controls cycles" id="cycles"></div>
 
     <div id="meta" class="meta"></div>
@@ -143,6 +144,7 @@ const select = document.querySelector<HTMLSelectElement>("#map")!;
 const questFilter = document.querySelector<HTMLInputElement>("#questFilter")!;
 const sortSelect = document.querySelector<HTMLSelectElement>("#sort")!;
 const cyclesWrap = document.querySelector<HTMLDivElement>("#cycles")!;
+const limitedOnly = document.querySelector<HTMLInputElement>("#limitedOnly")!;
 const meta = document.querySelector<HTMLDivElement>("#meta")!;
 const list = document.querySelector<HTMLUListElement>("#list")!;
 const expandBtn = document.getElementById("expandAll")!;
@@ -282,7 +284,9 @@ function renderResult() {
     qs = (mapToQuests[mapId] ?? []).slice();
   }
 
-  if (cycSet !== null) {
+  if (limitedOnly.checked) {
+    qs = qs.filter((q) => q.is_limited);
+  } else if (cycSet !== null) {
     qs = qs.filter((q) => cycSet.has((q.cycle ?? "unknown") as Cycle));
   }
 
@@ -364,6 +368,10 @@ function renderResult() {
 }
 
 mapFilter.addEventListener("input", applyMapFilter);
+limitedOnly.addEventListener("change", () => {
+  cyclesWrap.classList.toggle("hidden", limitedOnly.checked);
+  renderResult();
+});
 select.addEventListener("change", renderResult);
 questFilter.addEventListener("input", renderResult);
 sortSelect.addEventListener("change", renderResult);
