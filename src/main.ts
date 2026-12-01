@@ -5,10 +5,9 @@ import yearlyResetMonths from "./yearly_reset_months.json";
 import masterUpdate from "./master-update.json";
 
 import type { MapEntry, Quest, Cycle } from "./types";
-import { mountMaintenance } from "./maintenance";
 
 const mapMaster = maps as MapEntry[];
-let questList = quests as Quest[];
+const questList = (quests as Quest[]).filter((q) => !q.hidden);
 const yearlyResetMonthMap = yearlyResetMonths as Record<string, number>;
 
 function normalize(s: string): string {
@@ -107,7 +106,7 @@ function buildMapToQuests() {
   }
   return mapTo;
 }
-let mapToQuests = buildMapToQuests();
+const mapToQuests = buildMapToQuests();
 
 // ---- UI ----
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -210,7 +209,7 @@ function renderCycleChecks() {
   cyclesWrap.innerHTML = `
     <div class="cycle-row">
       <label class="cycle-all">
-        <input type="checkbox" id="cycleAll" checked />
+        <input type="checkbox" id="cycleAll" />
         <span>周期: 全て</span>
       </label>
       <div class="cycle-list">
@@ -218,7 +217,7 @@ function renderCycleChecks() {
           .map(
             (c) => `
             <label class="cycle-item">
-              <input type="checkbox" class="cycle" value="${c.key}" checked />
+              <input type="checkbox" class="cycle" value="${c.key}" ${c.key === "normal" ? "" : "checked"} />
               <span>${c.label}</span>
             </label>
           `
@@ -234,7 +233,10 @@ function renderCycleChecks() {
   function syncAllFromChecks() {
     const allChecked = checks.every((x) => x.checked);
     all.checked = allChecked;
+    all.indeterminate = !allChecked && checks.some((x) => x.checked);
   }
+
+  syncAllFromChecks();
 
   all.addEventListener("change", () => {
     checks.forEach((x) => (x.checked = all.checked));
@@ -368,9 +370,3 @@ sortSelect.addEventListener("change", renderResult);
 
 renderCycleChecks();
 renderSelect();
-renderResult();
-mountMaintenance(quests as Quest[], mapMaster, questMaps, updated => {
-  questList = updated;
-  mapToQuests = buildMapToQuests();
-  renderResult();
-});
