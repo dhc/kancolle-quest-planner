@@ -29,6 +29,7 @@
   {"map_id":"5-3","area_name":"サブ島沖海域","op_name":"第一次サーモン沖海戦","keywords":["サブ島沖海域","第一次サーモン沖海戦"],"aliases":[]},
   {"map_id":"5-4","area_name":"サーモン海域","op_name":"東京急行","keywords":["サーモン海域","東京急行"],"aliases":[]},
   {"map_id":"5-5","area_name":"サーモン海域北方","op_name":"第二次サーモン海戦","keywords":["サーモン海域北方","第二次サーモン海戦"],"aliases":[]},
+  {"map_id":"5-6","area_name":"ラバウル方面海域","op_name":"ラバウル空襲艦隊を討て","keywords":["ラバウル方面海域","ラバウル方面海域深部","ラバウル方面海域最深部","ラバウル空襲艦隊を討て"],"aliases":[]},
 
   {"map_id":"6-1","area_name":"中部海域哨戒線","op_name":"潜水艦作戦","keywords":["中部海域哨戒線","潜水艦作戦"],"aliases":[]},
   {"map_id":"6-2","area_name":"MS諸島沖","op_name":"MS諸島防衛戦","keywords":["MS諸島沖","MS諸島防衛戦"],"aliases":[]},

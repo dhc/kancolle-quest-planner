@@ -2,6 +2,7 @@ import "./style.css";
 import maps from "./map_master.json";
 import quests from "./quests.json";
 import yearlyResetMonths from "./yearly_reset_months.json";
+import masterUpdate from "./master-update.json";
 
 import type { MapEntry, Quest, Cycle } from "./types";
 import { mountMaintenance } from "./maintenance";
@@ -64,7 +65,7 @@ function questResetMonth(q: Quest): number | undefined {
 }
 
 function questMaps(q: Quest): string[] {
-  if (q.manual_maps) return q.maps ?? [];
+  if (q.maps !== undefined) return q.maps;
   const text = questText(q);
   if (!text) return [];
   return detectMapIdsFromText(text);
@@ -113,6 +114,7 @@ const app = document.querySelector<HTMLDivElement>("#app")!;
 app.innerHTML = `
   <div class="wrap">
     <h1>海域 → 任務 逆引き くん</h1>
+    <p class="meta">マスタ確認日: ${masterUpdate.checked_at}（攻略Wiki照合・出撃任務${masterUpdate.active_count}件）</p>
 
     <div class="controls">
       <input id="mapFilter" type="text" placeholder="海域検索（例: 1-1 / 鎮守府正面海域 / 近海警備）" />
@@ -319,6 +321,7 @@ function renderResult() {
     const mapTags = questMaps(q).map(id => `<span class="tag map">${id}</span>`).join("");
 
     const googleUrl = googleSearchUrl(q);
+    const sourceLink = q.source_url ? `<a class="search-btn" href="${escapeHtml(q.source_url)}" target="_blank" rel="noopener noreferrer">攻略Wikiの出典</a>` : "";
 
     return `
       <li class="item">
@@ -332,6 +335,7 @@ function renderResult() {
         <div class="text hidden" id="detail-${index}">
           <div class="quest-body">${escapeHtml(questText(q))}</div>
           <div class="detail-actions">
+            ${sourceLink}
             <a
               class="search-btn"
               href="${googleUrl}"

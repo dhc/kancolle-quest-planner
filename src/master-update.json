@@ -1,0 +1,50 @@
+{
+  "checked_at": "2026-12-02",
+  "active_count": 279,
+  "archived_count": 6,
+  "added": [
+    "B216",
+    "B217",
+    "B218",
+    "2611B1",
+    "2611B2",
+    "2611B3",
+    "2609B1",
+    "2609B2",
+    "2212B1"
+  ],
+  "archived": [
+    {
+      "id": "2412B5",
+      "ended_at": "2026-06-26"
+    },
+    {
+      "id": "2604B4",
+      "ended_at": "2026-05-29"
+    },
+    {
+      "id": "2604B5",
+      "ended_at": "2026-05-29"
+    },
+    {
+      "id": "2604B6",
+      "ended_at": "2026-05-29"
+    },
+    {
+      "id": "2604B7",
+      "ended_at": "2026-05-29"
+    },
+    {
+      "id": "2605B1",
+      "ended_at": "2026-05-29"
+    }
+  ],
+  "sources": [
+    "https://wikiwiki.jp/kancolle/任務",
+    "https://wikiwiki.jp/kancolle/任務/出撃任務",
+    "https://wikiwiki.jp/kancolle/任務/出撃定期",
+    "https://wikiwiki.jp/kancolle/任務/新着任務",
+    "https://wikiwiki.jp/kancolle/任務/過去の期間限定任務",
+    "https://wikiwiki.jp/kancolle/南方海域#area6"
+  ]
+}
