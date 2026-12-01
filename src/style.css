@@ -100,3 +100,10 @@ h1 { font-size: 20px; margin: 0 0 16px; }
 }
 .tag.limited { background: #fff1d6; border-color: #d4a23d; }
 @media (max-width: 600px) { .controls { flex-wrap: wrap; } #map { max-width: 100%; width: 100%; } }
+
+#comparison { margin: 10px 0; padding: 10px 12px; background: #f1f4f7; border-radius: 6px; }
+#compareStatus { margin: 0 8px; font-size: 14px; }
+.compare-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 14px; }
+.item.chosen { border-color: #2865a6; box-shadow: inset 3px 0 #2865a6; }
+.item.conflict { background: #fff0ef; border-color: #c97871; }
+.conflict-label { color: #932f28; }

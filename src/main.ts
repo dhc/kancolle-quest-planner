@@ -1,4 +1,6 @@
 import "./style.css";
+import { compareFleets, reviewFingerprint } from "./fleet-match";
+import reviewedText from "./fleet-reviewed.json";
 import maps from "./map_master.json";
 import quests from "./quests.json";
 import yearlyResetMonths from "./yearly_reset_months.json";
@@ -143,6 +145,11 @@ app.innerHTML = `
     <div role="status" id="progressStatus"></div>
 
     <div id="meta" class="meta"></div>
+    <div id="comparison" hidden>
+      <strong>同時進行の編成比較</strong>
+      <span id="compareStatus" aria-live="polite"></span>
+      <button id="clearComparison" hidden>選択を解除</button>
+    </div>
     <button id="expandAll">全て展開</button>
     <button id="collapseAll">全て折りたたむ</button>
     <ul id="list" class="list"></ul>
@@ -160,10 +167,18 @@ const list = document.querySelector<HTMLUListElement>("#list")!;
 const expandBtn = document.getElementById("expandAll")!;
 const collapseBtn = document.getElementById("collapseAll")!;
 const hideDone = document.querySelector<HTMLInputElement>("#hideDone")!;
+const selectedQuests = new Set<string>();
+let comparisonMap = "";
+const comparison = document.querySelector<HTMLElement>("#comparison")!;
+const compareStatus = document.querySelector<HTMLElement>("#compareStatus")!;
+const clearComparison = document.querySelector<HTMLButtonElement>("#clearComparison")!;
+clearComparison.addEventListener("click", () => { selectedQuests.clear(); renderResult(); });
 const progressStatus = document.querySelector<HTMLElement>("#progressStatus")!;
 const prefix = "kancolle-quest-planner:done:";
 const questsById = new Map(questList.map(q => [q.id, q]));
 const formations = new Map(questList.map(q => [q.id, formation(questText(q))]));
+const fingerprints: Record<string, string> = reviewedText;
+const reviewedIds = new Set(questList.filter(q => reviewFingerprint(questText(q)) === fingerprints[q.id]).map(q => q.id));
 function savedPeriod(id: string) {
   try { return localStorage.getItem(prefix + id); } catch { return null; }
 }
@@ -295,6 +310,9 @@ function renderResult() {
   const key = (q: Quest) => periodKey(q.cycle, questResetMonth(q), now);
   const done = (q: Quest) => savedPeriod(q.id) === key(q);
   const mapId = select.value;
+  if (comparisonMap !== mapId) selectedQuests.clear();
+  comparisonMap = mapId;
+  comparison.hidden = !mapId;
   const qf = normalize(questFilter.value).toLowerCase();
   const cycSet = selectedCycles();
 
@@ -321,6 +339,13 @@ function renderResult() {
 
   const sortMode = sortSelect.value;
   if (hideDone.checked) qs = qs.filter(q => !done(q));
+  const visible = new Set(qs.map(q => q.id));
+  for (const id of selectedQuests) if (!visible.has(id)) selectedQuests.delete(id);
+  const selected = [...selectedQuests];
+  clearComparison.hidden = !selected.length;
+  compareStatus.textContent = selected.length
+    ? `${selected.length}件選択中　⊘ 編成が競合　？ 判定保留`
+    : "一緒に進めたい任務を選択";
   if (sortMode === "id_asc") {
     qs.sort(compareIdAsc);
   } else if (sortMode === "id_desc") {
@@ -351,10 +376,18 @@ function renderResult() {
 
     const googleUrl = googleSearchUrl(q);
     const fleet = formations.get(q.id)!;
+    const chosen = selectedQuests.has(q.id);
+    const match = mapId && selected.length ? compareFleets(chosen ? selected : [...selected, q.id], reviewedIds) : null;
+    const conflict = match?.state === "conflict";
+    const uncertain = match?.state === "unknown";
     const sourceLink = q.source_url ? `<a class="search-btn" href="${escapeHtml(q.source_url)}" target="_blank" rel="noopener noreferrer">攻略Wikiの出典</a>` : "";
 
     return `
-      <li class="item">
+      <li class="item${chosen ? " chosen" : conflict ? " conflict" : ""}">
+        ${mapId ? `<div class="compare-choice">
+          <label><input type="checkbox" data-compare="${escapeHtml(q.id)}" ${chosen ? "checked" : ""} ${conflict ? "disabled" : ""} />同時進行に選択</label>
+          ${conflict ? '<strong class="conflict-label">⊘ 編成が競合</strong>' : uncertain ? '<span>？ 判定保留</span>' : ""}
+        </div>` : ""}
         <div class="title toggle" data-index="${index}">
           <span class="head">${escapeHtml(q.id)}｜${escapeHtml(q.title)}</span>
           ${cycleTag}
@@ -363,9 +396,10 @@ function renderResult() {
           <span class="tag">${fleet.label}</span>
           ${mapTags}
         </div>
-        ${mapId && fleet.detail ? `<div class="fleet-detail">${escapeHtml(fleet.detail)}</div>` : ""}
         <label><input type="checkbox" data-quest="${escapeHtml(q.id)}" data-period="${key(q)}" ${done(q) ? "checked" : ""} />実施済み</label>
         <div class="text hidden" id="detail-${index}">
+          ${conflict ? `<strong>${escapeHtml(match.reason)}</strong>` : ""}
+          ${uncertain ? "編成条件の一部を確認できないため、本文を確認してください。" : ""}
           <div class="quest-body">${escapeHtml(questText(q))}</div>
           <div class="detail-actions">
             ${sourceLink}
@@ -399,6 +433,14 @@ hideDone.addEventListener("change", renderResult);
 list.addEventListener("change", event => {
   const input = event.target;
   if (!(input instanceof HTMLInputElement)) return;
+  if (input.dataset.compare) {
+    if (input.checked) selectedQuests.add(input.dataset.compare);
+    else selectedQuests.delete(input.dataset.compare);
+    const id = input.dataset.compare;
+    renderResult();
+    list.querySelector<HTMLInputElement>(`[data-compare="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   const q = questsById.get(input.dataset.quest ?? "");
   if (!q) return;
   const current = periodKey(q.cycle, questResetMonth(q));
