@@ -98,3 +98,20 @@ h1 { font-size: 20px; margin: 0 0 16px; }
 .search-btn:hover {
   background: #f5f5f5;
 }
+.maintenance { margin-bottom: 24px; padding: 16px; border: 1px solid #aaa; border-radius: 10px; background: #fafbfc; }
+.maintenance summary { font-weight: 700; cursor: pointer; }
+.maintenance p { font-size: 13px; line-height: 1.6; }
+.maintenance form > label, .editor-grid label { display: flex; flex-direction: column; gap: 4px; }
+.maintenance input:not([type=checkbox]), .maintenance select, .maintenance textarea { box-sizing: border-box; padding: 8px; max-width: 100%; font: inherit; }
+#editQuest { width: 100%; margin: 8px 0 16px; }
+.editor-grid { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 12px; margin-bottom: 12px; }
+.maintenance textarea { width: 100%; }
+.maintenance fieldset { margin: 12px 0; border: 1px solid #ccc; }
+.map-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px; max-height: 260px; overflow: auto; }
+.map-checks label { font-size: 13px; }
+.maintenance .controls { flex-wrap: wrap; margin: 12px 0; }
+.maintenance button { padding: 8px 12px; cursor: pointer; }
+.maintenance input:read-only { background: #eee; }
+#maintenanceStatus { min-height: 1.6em; }
+.tag.limited { background: #fff1d6; border-color: #d4a23d; }
+@media (max-width: 600px) { .editor-grid { grid-template-columns: 1fr; } .controls { flex-wrap: wrap; } #map { max-width: 100%; width: 100%; } }

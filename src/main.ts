@@ -3,30 +3,11 @@ import maps from "./map_master.json";
 import quests from "./quests.json";
 import yearlyResetMonths from "./yearly_reset_months.json";
 
-type MapEntry = {
-  map_id: string;
-  area_name: string;
-  op_name: string;
-  keywords: string[];
-  aliases: string[];
-};
-
-type Cycle = "normal" | "daily" | "weekly" | "monthly" | "quarterly" | "yearly" | "unknown";
-
-type Quest = {
-  id: string;
-  normalized_id?: string;
-  title: string;
-  raw?: string;
-  text_plain?: string;
-  maps?: string[];
-  cycle?: Cycle;
-  text?: string; // fallback
-  is_limited?: boolean;
-};
+import type { MapEntry, Quest, Cycle } from "./types";
+import { mountMaintenance } from "./maintenance";
 
 const mapMaster = maps as MapEntry[];
-const questList = quests as Quest[];
+let questList = quests as Quest[];
 const yearlyResetMonthMap = yearlyResetMonths as Record<string, number>;
 
 function normalize(s: string): string {
@@ -83,6 +64,7 @@ function questResetMonth(q: Quest): number | undefined {
 }
 
 function questMaps(q: Quest): string[] {
+  if (q.manual_maps) return q.maps ?? [];
   const text = questText(q);
   if (!text) return [];
   return detectMapIdsFromText(text);
@@ -124,7 +106,7 @@ function buildMapToQuests() {
   }
   return mapTo;
 }
-const mapToQuests = buildMapToQuests();
+let mapToQuests = buildMapToQuests();
 
 // ---- UI ----
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -333,6 +315,7 @@ function renderResult() {
       ? `<span class="tag reset">${resetMonth}月</span>`
       : "";
 
+    const limitedTag = q.is_limited ? `<span class="tag limited">期間限定</span>` : "";
     const mapTags = questMaps(q).map(id => `<span class="tag map">${id}</span>`).join("");
 
     const googleUrl = googleSearchUrl(q);
@@ -342,6 +325,7 @@ function renderResult() {
         <div class="title toggle" data-index="${index}">
           <span class="head">${escapeHtml(q.id)}｜${escapeHtml(q.title)}</span>
           ${cycleTag}
+          ${limitedTag}
           ${resetMonthTag}
           ${mapTags}
         </div>
@@ -381,3 +365,8 @@ sortSelect.addEventListener("change", renderResult);
 renderCycleChecks();
 renderSelect();
 renderResult();
+mountMaintenance(quests as Quest[], mapMaster, questMaps, updated => {
+  questList = updated;
+  mapToQuests = buildMapToQuests();
+  renderResult();
+});
