@@ -3,6 +3,8 @@ import maps from "./map_master.json";
 import quests from "./quests.json";
 import yearlyResetMonths from "./yearly_reset_months.json";
 import masterUpdate from "./master-update.json";
+import { formation, periodKey } from "./quest-status";
+import type { Progress } from "./google-progress";
 
 import type { MapEntry, Quest, Cycle } from "./types";
 
@@ -130,7 +132,10 @@ app.innerHTML = `
     </div>
 
     <label><input type="checkbox" id="limitedOnly" />期間限定のみ（全周期）</label>
+    <label><input type="checkbox" id="hideDone" />実施済みを非表示</label>
     <div class="controls cycles" id="cycles"></div>
+    <div class="controls"><span id="account">実施状況はこのブラウザに保存</span><button id="login" hidden>Googleでログイン</button></div>
+    <div role="status" id="progressStatus"></div>
 
     <div id="meta" class="meta"></div>
     <button id="expandAll">全て展開</button>
@@ -149,6 +154,19 @@ const meta = document.querySelector<HTMLDivElement>("#meta")!;
 const list = document.querySelector<HTMLUListElement>("#list")!;
 const expandBtn = document.getElementById("expandAll")!;
 const collapseBtn = document.getElementById("collapseAll")!;
+const hideDone = document.querySelector<HTMLInputElement>("#hideDone")!;
+const progressStatus = document.querySelector<HTMLElement>("#progressStatus")!;
+const prefix = "kancolle-quest-planner:done:";
+const questsById = new Map(questList.map(q => [q.id, q]));
+const formations = new Map(questList.map(q => [q.id, formation(questText(q))]));
+const guest: Progress = {
+  read(id) { try { return localStorage.getItem(prefix + id); } catch { return null; } },
+  async write(id, period) {
+    if (period === null) localStorage.removeItem(prefix + id);
+    else localStorage.setItem(prefix + id, period);
+  },
+};
+let progress: Progress | null = guest;
 
 expandBtn.addEventListener("click", () => {
   document.querySelectorAll(".text").forEach(el => {
@@ -272,6 +290,9 @@ function compareIdDesc(a: Quest, b: Quest): number {
 
 // ---- Render results ----
 function renderResult() {
+  const now = Date.now();
+  const key = (q: Quest) => periodKey(q.cycle, questResetMonth(q), now);
+  const done = (q: Quest) => progress?.read(q.id) === key(q);
   const mapId = select.value;
   const qf = normalize(questFilter.value).toLowerCase();
   const cycSet = selectedCycles();
@@ -298,12 +319,13 @@ function renderResult() {
   }
 
   const sortMode = sortSelect.value;
+  if (hideDone.checked) qs = qs.filter(q => !done(q));
   if (sortMode === "id_asc") {
     qs.sort(compareIdAsc);
   } else if (sortMode === "id_desc") {
     qs.sort(compareIdDesc);
   } else {
-    qs.sort((a, b) => questMaps(a).length - questMaps(b).length);
+    qs.sort((a, b) => formations.get(a.id)!.rank - formations.get(b.id)!.rank || compareIdAsc(a, b));
   }
 
   if (!mapId) {
@@ -327,6 +349,7 @@ function renderResult() {
     const mapTags = questMaps(q).map(id => `<span class="tag map">${id}</span>`).join("");
 
     const googleUrl = googleSearchUrl(q);
+    const fleet = formations.get(q.id)!;
     const sourceLink = q.source_url ? `<a class="search-btn" href="${escapeHtml(q.source_url)}" target="_blank" rel="noopener noreferrer">攻略Wikiの出典</a>` : "";
 
     return `
@@ -336,8 +359,11 @@ function renderResult() {
           ${cycleTag}
           ${limitedTag}
           ${resetMonthTag}
+          <span class="tag">${fleet.label}</span>
           ${mapTags}
         </div>
+        ${mapId && fleet.detail ? `<div class="fleet-detail">${escapeHtml(fleet.detail)}</div>` : ""}
+        <label><input type="checkbox" data-quest="${escapeHtml(q.id)}" data-period="${key(q)}" ${done(q) ? "checked" : ""} ${progress ? "" : "disabled"} />実施済み</label>
         <div class="text hidden" id="detail-${index}">
           <div class="quest-body">${escapeHtml(questText(q))}</div>
           <div class="detail-actions">
@@ -368,6 +394,34 @@ function renderResult() {
 }
 
 mapFilter.addEventListener("input", applyMapFilter);
+hideDone.addEventListener("change", renderResult);
+list.addEventListener("change", async event => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || !progress) return;
+  const q = questsById.get(input.dataset.quest ?? "");
+  if (!q) return;
+  const current = periodKey(q.cycle, questResetMonth(q));
+  if (current !== input.dataset.period) { renderResult(); return; }
+  input.disabled = true;
+  progressStatus.textContent = "";
+  try { await progress.write(q.id, input.checked ? current : null); }
+  catch { progressStatus.textContent = "実施状況を保存できませんでした。"; }
+  renderResult();
+});
+window.addEventListener("storage", e => {
+  if (progress === guest && (!e.key || e.key.startsWith(prefix))) renderResult();
+});
+let currentDay = periodKey("daily", undefined);
+function refreshDay() {
+  const day = periodKey("daily", undefined);
+  if (day !== currentDay) { currentDay = day; renderResult(); }
+}
+document.addEventListener("visibilitychange", refreshDay);
+function scheduleReset() {
+  refreshDay();
+  setTimeout(scheduleReset, 86400000 - (Date.now() + 4 * 3600000) % 86400000);
+}
+scheduleReset();
 limitedOnly.addEventListener("change", () => {
   cyclesWrap.classList.toggle("hidden", limitedOnly.checked);
   renderResult();
@@ -378,3 +432,16 @@ sortSelect.addEventListener("change", renderResult);
 
 renderCycleChecks();
 renderSelect();
+
+const firebaseConfig = import.meta.env.VITE_FIREBASE_CONFIG;
+if (firebaseConfig) {
+  progress = null;
+  renderResult();
+  import("./google-progress").then(({ connectGoogle }) => {
+    connectGoogle(JSON.parse(firebaseConfig), guest, store => { progress = store; renderResult(); });
+  }).catch(() => {
+    progress = guest;
+    progressStatus.textContent = "Googleログインを初期化できませんでした。";
+    renderResult();
+  });
+}
