@@ -4,7 +4,7 @@ import quests from "./quests.json";
 import yearlyResetMonths from "./yearly_reset_months.json";
 import masterUpdate from "./master-update.json";
 import { formation, periodKey } from "./quest-status";
-import type { Progress } from "./google-progress";
+import { setupBackup } from "./progress-backup";
 
 import type { MapEntry, Quest, Cycle } from "./types";
 
@@ -134,7 +134,12 @@ app.innerHTML = `
     <label><input type="checkbox" id="limitedOnly" />期間限定のみ（全周期）</label>
     <label><input type="checkbox" id="hideDone" />実施済みを非表示</label>
     <div class="controls cycles" id="cycles"></div>
-    <div class="controls"><span id="account">実施状況はこのブラウザに保存</span><button id="login" hidden>Googleでログイン</button></div>
+    <div class="controls">
+      <span>実施状況はこのブラウザに保存</span>
+      <button id="exportProgress">JSONを書き出す</button>
+      <button id="importProgress">JSONから実施済みを追加</button>
+      <input type="file" id="backupFile" accept=".json,application/json" hidden />
+    </div>
     <div role="status" id="progressStatus"></div>
 
     <div id="meta" class="meta"></div>
@@ -159,14 +164,10 @@ const progressStatus = document.querySelector<HTMLElement>("#progressStatus")!;
 const prefix = "kancolle-quest-planner:done:";
 const questsById = new Map(questList.map(q => [q.id, q]));
 const formations = new Map(questList.map(q => [q.id, formation(questText(q))]));
-const guest: Progress = {
-  read(id) { try { return localStorage.getItem(prefix + id); } catch { return null; } },
-  async write(id, period) {
-    if (period === null) localStorage.removeItem(prefix + id);
-    else localStorage.setItem(prefix + id, period);
-  },
-};
-let progress: Progress | null = guest;
+function savedPeriod(id: string) {
+  try { return localStorage.getItem(prefix + id); } catch { return null; }
+}
+
 
 expandBtn.addEventListener("click", () => {
   document.querySelectorAll(".text").forEach(el => {
@@ -292,7 +293,7 @@ function compareIdDesc(a: Quest, b: Quest): number {
 function renderResult() {
   const now = Date.now();
   const key = (q: Quest) => periodKey(q.cycle, questResetMonth(q), now);
-  const done = (q: Quest) => progress?.read(q.id) === key(q);
+  const done = (q: Quest) => savedPeriod(q.id) === key(q);
   const mapId = select.value;
   const qf = normalize(questFilter.value).toLowerCase();
   const cycSet = selectedCycles();
@@ -363,7 +364,7 @@ function renderResult() {
           ${mapTags}
         </div>
         ${mapId && fleet.detail ? `<div class="fleet-detail">${escapeHtml(fleet.detail)}</div>` : ""}
-        <label><input type="checkbox" data-quest="${escapeHtml(q.id)}" data-period="${key(q)}" ${done(q) ? "checked" : ""} ${progress ? "" : "disabled"} />実施済み</label>
+        <label><input type="checkbox" data-quest="${escapeHtml(q.id)}" data-period="${key(q)}" ${done(q) ? "checked" : ""} />実施済み</label>
         <div class="text hidden" id="detail-${index}">
           <div class="quest-body">${escapeHtml(questText(q))}</div>
           <div class="detail-actions">
@@ -395,21 +396,24 @@ function renderResult() {
 
 mapFilter.addEventListener("input", applyMapFilter);
 hideDone.addEventListener("change", renderResult);
-list.addEventListener("change", async event => {
+list.addEventListener("change", event => {
   const input = event.target;
-  if (!(input instanceof HTMLInputElement) || !progress) return;
+  if (!(input instanceof HTMLInputElement)) return;
   const q = questsById.get(input.dataset.quest ?? "");
   if (!q) return;
   const current = periodKey(q.cycle, questResetMonth(q));
   if (current !== input.dataset.period) { renderResult(); return; }
   input.disabled = true;
   progressStatus.textContent = "";
-  try { await progress.write(q.id, input.checked ? current : null); }
+  try {
+    if (input.checked) localStorage.setItem(prefix + q.id, current);
+    else localStorage.removeItem(prefix + q.id);
+  }
   catch { progressStatus.textContent = "実施状況を保存できませんでした。"; }
   renderResult();
 });
 window.addEventListener("storage", e => {
-  if (progress === guest && (!e.key || e.key.startsWith(prefix))) renderResult();
+  if (!e.key || e.key.startsWith(prefix)) renderResult();
 });
 let currentDay = periodKey("daily", undefined);
 function refreshDay() {
@@ -433,15 +437,4 @@ sortSelect.addEventListener("change", renderResult);
 renderCycleChecks();
 renderSelect();
 
-const firebaseConfig = import.meta.env.VITE_FIREBASE_CONFIG;
-if (firebaseConfig) {
-  progress = null;
-  renderResult();
-  import("./google-progress").then(({ connectGoogle }) => {
-    connectGoogle(JSON.parse(firebaseConfig), guest, store => { progress = store; renderResult(); });
-  }).catch(() => {
-    progress = guest;
-    progressStatus.textContent = "Googleログインを初期化できませんでした。";
-    renderResult();
-  });
-}
+setupBackup(questList, q => periodKey(q.cycle, questResetMonth(q)), prefix, progressStatus, renderResult);
