@@ -107,3 +107,4 @@ h1 { font-size: 20px; margin: 0 0 16px; }
 .item.chosen { border-color: #2865a6; box-shadow: inset 3px 0 #2865a6; }
 .item.conflict { background: #fff0ef; border-color: #c97871; }
 .conflict-label { color: #932f28; }
+.peer-conflicts { color: #812f29; font-size: 0.9rem; margin-bottom: 6px; overflow-wrap: anywhere; }

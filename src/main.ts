@@ -169,6 +169,7 @@ const collapseBtn = document.getElementById("collapseAll")!;
 const hideDone = document.querySelector<HTMLInputElement>("#hideDone")!;
 const selectedQuests = new Set<string>();
 let comparisonMap = "";
+const pairConflicts = new Map<string, boolean>();
 const comparison = document.querySelector<HTMLElement>("#comparison")!;
 const compareStatus = document.querySelector<HTMLElement>("#compareStatus")!;
 const clearComparison = document.querySelector<HTMLButtonElement>("#clearComparison")!;
@@ -310,7 +311,10 @@ function renderResult() {
   const key = (q: Quest) => periodKey(q.cycle, questResetMonth(q), now);
   const done = (q: Quest) => savedPeriod(q.id) === key(q);
   const mapId = select.value;
-  if (comparisonMap !== mapId) selectedQuests.clear();
+  if (comparisonMap !== mapId) {
+    selectedQuests.clear();
+    pairConflicts.clear();
+  }
   comparisonMap = mapId;
   comparison.hidden = !mapId;
   const qf = normalize(questFilter.value).toLowerCase();
@@ -363,7 +367,24 @@ function renderResult() {
       : `map_id=${mapId} / ヒット任務: ${qs.length}`;
   }
 
+  const peers = new Map(qs.map(q => [q.id, [] as string[]]));
+  if (mapId) {
+    for (let i = 0; i < qs.length; i++) {
+      const a = qs[i].id;
+      for (let j = i + 1; j < qs.length; j++) {
+        const b = qs[j].id;
+        const key = a < b ? a + ":" + b : b + ":" + a;
+        if (!pairConflicts.has(key)) pairConflicts.set(key, compareFleets([a, b], reviewedIds).state === "conflict");
+        if (pairConflicts.get(key)) {
+          peers.get(a)!.push(b);
+          peers.get(b)!.push(a);
+        }
+      }
+    }
+  }
   list.innerHTML = qs.map((q, index) => {
+    const rivals = peers.get(q.id)!.map(escapeHtml);
+    const peerLabel = "⊘ 競合 " + rivals.slice(0, 2).join("・");
     const cycleTag = `<span class="tag cycle">${cycleLabel((q.cycle ?? "unknown") as Cycle)}</span>`;
 
     const resetMonth = questResetMonth(q);
@@ -384,6 +405,8 @@ function renderResult() {
 
     return `
       <li class="item${chosen ? " chosen" : conflict ? " conflict" : ""}">
+        ${rivals.length > 2 ? `<details class="peer-conflicts"><summary>${peerLabel}・ほか${rivals.length - 2}件</summary>${rivals.slice(2).join("・")}</details>` :
+          rivals.length ? `<div class="peer-conflicts">${peerLabel}</div>` : ""}
         ${mapId ? `<div class="compare-choice">
           <label><input type="checkbox" data-compare="${escapeHtml(q.id)}" ${chosen ? "checked" : ""} ${conflict ? "disabled" : ""} />同時進行に選択</label>
           ${conflict ? '<strong class="conflict-label">⊘ 編成が競合</strong>' : uncertain ? '<span>？ 判定保留</span>' : ""}
