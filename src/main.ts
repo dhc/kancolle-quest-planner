@@ -118,7 +118,7 @@ const app = document.querySelector<HTMLDivElement>("#app")!;
 app.innerHTML = `
   <div class="wrap">
     <h1>海域 → 任務 逆引き くん</h1>
-    <p class="meta">マスタ確認日: ${masterUpdate.checked_at}（攻略Wiki照合・出撃任務${masterUpdate.active_count}件）</p>
+
 
     <div class="controls">
       <input id="mapFilter" type="text" placeholder="海域検索（例: 1-1 / 鎮守府正面海域 / 近海警備）" />
@@ -127,6 +127,17 @@ app.innerHTML = `
 
     <div class="controls">
       <input id="questFilter" type="text" placeholder="任務検索（任務名/本文）" />
+
+    </div>
+
+    <label><input type="checkbox" id="limitedOnly" />期間限定のみ（全周期）</label>
+    <label><input type="checkbox" id="hideDone" />実施済みを非表示</label>
+    <div class="controls cycles" id="cycles"></div>
+
+    <div role="status" id="progressStatus"></div>
+
+    <div class="controls result-tools">
+      <div id="meta" class="meta"></div>
       <select id="sort">
         <option value="id_desc">並び: ID 降順</option>
         <option value="id_asc">並び: ID 昇順</option>
@@ -134,30 +145,31 @@ app.innerHTML = `
       </select>
     </div>
 
-    <label><input type="checkbox" id="limitedOnly" />期間限定のみ（全周期）</label>
-    <label><input type="checkbox" id="hideDone" />実施済みを非表示</label>
-    <div class="controls cycles" id="cycles"></div>
+    <div id="comparison" hidden>
+      <strong>同時進行の編成比較</strong>
+      <span id="compareStatus" aria-live="polite"></span>
+      <button id="clearComparison" hidden>選択を解除</button>
+    </div>
+    <details class="tool-panel"><summary>一覧の一括操作</summary>
+    <div class="controls">
+      <button id="expandAll">全て展開</button>
+    <button id="collapseAll">全て折りたたむ</button>
+    </div>
+    <div class="controls">
+      <button id="markVisible">表示中をすべて実施済みにする</button>
+      <button id="unmarkVisible">表示中の実施済みを解除</button>
+    </div>
+    </details>
+    <ul id="list" class="list"></ul>
+    <details class="tool-panel"><summary>バックアップ・マスタ情報</summary>
     <div class="controls">
       <span>実施状況はこのブラウザに保存</span>
       <button id="exportProgress">JSONを書き出す</button>
       <button id="importProgress">JSONから実施済みを追加</button>
       <input type="file" id="backupFile" accept=".json,application/json" hidden />
     </div>
-    <div role="status" id="progressStatus"></div>
-
-    <div id="meta" class="meta"></div>
-    <div class="controls">
-      <button id="markVisible">表示中をすべて実施済みにする</button>
-      <button id="unmarkVisible">表示中の実施済みを解除</button>
-    </div>
-    <div id="comparison" hidden>
-      <strong>同時進行の編成比較</strong>
-      <span id="compareStatus" aria-live="polite"></span>
-      <button id="clearComparison" hidden>選択を解除</button>
-    </div>
-    <button id="expandAll">全て展開</button>
-    <button id="collapseAll">全て折りたたむ</button>
-    <ul id="list" class="list"></ul>
+    <p class="meta">マスタ確認日: ${masterUpdate.checked_at}（攻略Wiki照合・出撃任務${masterUpdate.active_count}件）</p>
+    </details>
   </div>
 `;
 
@@ -351,9 +363,17 @@ function renderResult() {
   const sortMode = sortSelect.value;
   if (hideDone.checked) qs = qs.filter(q => !done(q));
   function setVisibleDone(checked: boolean) {
+    const targets = qs.filter(q => done(q) !== checked && key(q) === periodKey(q.cycle, questResetMonth(q)));
+    if (!targets.length) { renderResult(); return; }
+    const scope = mapId || "全海域";
+    const message = checked
+      ? `${scope}で表示中の未実施任務${targets.length}件を実施済みにしますか？`
+      : `${scope}で表示中の${targets.length}件の実施済みチェックを外しますか？ 海域別の攻略回数は保持されます。`;
+    const note = checked && hideDone.checked ? "\n変更した任務は一覧から非表示になります。" : "";
+    if (!window.confirm(message + note)) return;
     let changed = 0;
     try {
-      for (const q of qs) {
+      for (const q of targets) {
         const period = key(q);
         if (period !== periodKey(q.cycle, questResetMonth(q)) || done(q) === checked) continue;
         if (checked) localStorage.setItem(prefix + q.id, period);
