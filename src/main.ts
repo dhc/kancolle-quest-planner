@@ -1,3 +1,4 @@
+import { mapPrefix, readMap, saveMap } from "./map-progress";
 import "./style.css";
 import { compareFleets, reviewFingerprint } from "./fleet-match";
 import reviewedText from "./fleet-reviewed.json";
@@ -423,6 +424,16 @@ function renderResult() {
         <div class="text hidden" id="detail-${index}">
           ${conflict ? `<strong>${escapeHtml(match.reason)}</strong>` : ""}
           ${uncertain ? "編成条件の一部を確認できないため、本文を確認してください。" : ""}
+          ${questMaps(q).map(map => {
+            let record;
+            try { record = readMap(q.id, map, key(q)); } catch { return ""; }
+            return `<div class="map-progress" data-id="${escapeHtml(q.id)}" data-map="${escapeHtml(map)}" data-period="${key(q)}">
+              <label><input type="checkbox" data-action="done" ${record.done ? "checked" : ""}> ${escapeHtml(map)} 達成</label>
+              <button data-action="minus" aria-label="${map}を1回減らす" ${record.count ? "" : "disabled"}>−</button>
+              <output>${record.count}回</output>
+              <button data-action="plus" aria-label="${map}を1回増やす">＋</button>
+            </div>`;
+          }).join("")}
           <div class="quest-body">${escapeHtml(questText(q))}</div>
           <div class="detail-actions">
             ${sourceLink}
@@ -453,6 +464,27 @@ function renderResult() {
 
 mapFilter.addEventListener("input", applyMapFilter);
 hideDone.addEventListener("change", renderResult);
+list.addEventListener("click", event => {
+  const control = event.target;
+  if (!(control instanceof HTMLElement) || !control.dataset.action) return;
+  const row = control.closest<HTMLElement>(".map-progress");
+  const q = questsById.get(row?.dataset.id ?? "");
+  if (!row || !q || !row.dataset.map) return;
+  const period = periodKey(q.cycle, questResetMonth(q));
+  if (period !== row.dataset.period) { renderResult(); return; }
+  try {
+    const r = readMap(q.id, row.dataset.map, period);
+    if (control instanceof HTMLInputElement) {
+      r.done = control.checked;
+      if (r.done) r.count = Math.max(1, r.count);
+    } else if (control.dataset.action === "plus") r.count++;
+    else { r.count = Math.max(0, r.count - 1); r.done = false; }
+    saveMap(r);
+    row.querySelector("output")!.textContent = r.count + "回";
+    row.querySelector("input")!.checked = r.done;
+    row.querySelector<HTMLButtonElement>('[data-action="minus"]')!.disabled = !r.count;
+  } catch { event.preventDefault(); progressStatus.textContent = "海域の記録を保存できませんでした。"; }
+});
 list.addEventListener("change", event => {
   const input = event.target;
   if (!(input instanceof HTMLInputElement)) return;
@@ -478,7 +510,7 @@ list.addEventListener("change", event => {
   renderResult();
 });
 window.addEventListener("storage", e => {
-  if (!e.key || e.key.startsWith(prefix)) renderResult();
+  if (!e.key || e.key.startsWith(prefix) || e.key.startsWith(mapPrefix)) renderResult();
 });
 let currentDay = periodKey("daily", undefined);
 function refreshDay() {
@@ -502,4 +534,4 @@ sortSelect.addEventListener("change", renderResult);
 renderCycleChecks();
 renderSelect();
 
-setupBackup(questList, q => periodKey(q.cycle, questResetMonth(q)), prefix, progressStatus, renderResult);
+setupBackup(questList, questMaps, q => periodKey(q.cycle, questResetMonth(q)), prefix, progressStatus, renderResult);
