@@ -146,6 +146,10 @@ app.innerHTML = `
     <div role="status" id="progressStatus"></div>
 
     <div id="meta" class="meta"></div>
+    <div class="controls">
+      <button id="markVisible">表示中をすべて実施済みにする</button>
+      <button id="unmarkVisible">表示中の実施済みを解除</button>
+    </div>
     <div id="comparison" hidden>
       <strong>同時進行の編成比較</strong>
       <span id="compareStatus" aria-live="polite"></span>
@@ -166,6 +170,8 @@ const limitedOnly = document.querySelector<HTMLInputElement>("#limitedOnly")!;
 const meta = document.querySelector<HTMLDivElement>("#meta")!;
 const list = document.querySelector<HTMLUListElement>("#list")!;
 const expandBtn = document.getElementById("expandAll")!;
+const markVisible = document.querySelector<HTMLButtonElement>("#markVisible")!;
+const unmarkVisible = document.querySelector<HTMLButtonElement>("#unmarkVisible")!;
 const collapseBtn = document.getElementById("collapseAll")!;
 const hideDone = document.querySelector<HTMLInputElement>("#hideDone")!;
 const selectedQuests = new Set<string>();
@@ -344,6 +350,24 @@ function renderResult() {
 
   const sortMode = sortSelect.value;
   if (hideDone.checked) qs = qs.filter(q => !done(q));
+  function setVisibleDone(checked: boolean) {
+    let changed = 0;
+    try {
+      for (const q of qs) {
+        const period = key(q);
+        if (period !== periodKey(q.cycle, questResetMonth(q)) || done(q) === checked) continue;
+        if (checked) localStorage.setItem(prefix + q.id, period);
+        else localStorage.removeItem(prefix + q.id);
+        changed++;
+      }
+      progressStatus.textContent = checked ? `${changed}件を実施済みにしました。` : `${changed}件の実施済みを解除しました。`;
+    } catch { progressStatus.textContent = `${changed}件を変更したところで保存できなくなりました。`; }
+    renderResult();
+  }
+  markVisible.disabled = !qs.some(q => !done(q));
+  unmarkVisible.disabled = !qs.some(done);
+  markVisible.onclick = () => setVisibleDone(true);
+  unmarkVisible.onclick = () => setVisibleDone(false);
   const visible = new Set(qs.map(q => q.id));
   for (const id of selectedQuests) if (!visible.has(id)) selectedQuests.delete(id);
   const selected = [...selectedQuests];
