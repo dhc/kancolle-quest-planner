@@ -109,3 +109,4 @@ input[type="text"] { font-size: 16px; max-width: 100%; box-sizing: border-box; }
 .peer-conflicts { color: #812f29; font-size: 0.9rem; margin-bottom: 6px; overflow-wrap: anywhere; }
 .map-progress { display:flex; align-items:center; gap:8px; margin:6px 0; white-space:normal; } .map-progress button { min-width:32px; min-height:32px; }
 .tool-panel { margin: 12px 0; padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; } .tool-panel summary { cursor: pointer; } .tool-panel .controls { flex-wrap: wrap; margin-top: 10px; } .result-tools { justify-content: space-between; }
+html { touch-action: manipulation; }
