@@ -17,12 +17,12 @@ test("progress changes at 05:00 JST on the quest's own renewal date", () => {
   }
 });
 
-test("free fleets, flagship requirements and insufficient evidence stay distinct", () => {
+test("only fleet requirements receive labels", () => {
   const quests = JSON.parse(readFileSync(new URL("../src/quests.json", import.meta.url)));
   const label = id => formation(quests.find(q => q.id === id).text_plain).label;
-  assert.equal(label("Bw8"), "編成自由");
+  assert.equal(label("Bw8"), "");
   assert.equal(label("Bq2"), "第一艦隊指定");
   assert.equal(label("B215"), "旗艦・編成指定");
   assert.equal(label("B13"), "編成指定");
-  assert.equal(formation("海域で敵を撃破せよ！").rank, 2);
+  assert.equal(formation("海域で敵を撃破せよ！").label, "");
 });

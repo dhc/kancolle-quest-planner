@@ -1,6 +1,7 @@
 import { mapPrefix, readMap, saveMap } from "./map-progress";
 import "./style.css";
 import { compareFleets, reviewFingerprint } from "./fleet-match";
+import { fleetRules } from "./fleet-rules";
 import reviewedText from "./fleet-reviewed.json";
 import maps from "./map_master.json";
 import quests from "./quests.json";
@@ -194,9 +195,15 @@ clearComparison.addEventListener("click", () => { selectedQuests.clear(); render
 const progressStatus = document.querySelector<HTMLElement>("#progressStatus")!;
 const prefix = "kancolle-quest-planner:done:";
 const questsById = new Map(questList.map(q => [q.id, q]));
-const formations = new Map(questList.map(q => [q.id, formation(questText(q))]));
 const fingerprints: Record<string, string> = reviewedText;
 const reviewedIds = new Set(questList.filter(q => reviewFingerprint(questText(q)) === fingerprints[q.id]).map(q => q.id));
+const formations = new Map(questList.map(q => {
+  const parsed = formation(questText(q));
+  const rules = reviewedIds.has(q.id) ? fleetRules[q.id] : undefined;
+  if (rules?.some(rule => Object.keys(rule).length === 0)) return [q.id, { rank: 0, label: "" }];
+  if (rules?.length && !parsed.label) return [q.id, { rank: 1, label: "編成指定" }];
+  return [q.id, parsed];
+}));
 function savedPeriod(id: string) {
   try { return localStorage.getItem(prefix + id); } catch { return null; }
 }
@@ -425,7 +432,7 @@ function renderResult() {
           ${cycleTag}
           ${limitedTag}
           ${resetMonthTag}
-          <span class="tag">${fleet.label}</span>
+          ${fleet.label ? `<span class="tag">${fleet.label}</span>` : ""}
           ${mapTags}
         </div>
         <label><input type="checkbox" data-quest="${escapeHtml(q.id)}" data-period="${key(q)}" ${done(q) ? "checked" : ""} />実施済み</label>
