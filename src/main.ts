@@ -83,7 +83,7 @@ function cycleLabel(c: Cycle): string {
     case "quarterly": return "四半期";
     case "yearly": return "年次";
     case "normal": return "単発";
-    default: return "不明";
+    default: return "周期未確認";
   }
 }
 
@@ -130,9 +130,8 @@ app.innerHTML = `
 
     </div>
 
-    <label><input type="checkbox" id="limitedOnly" />期間限定のみ（全周期）</label>
-    <label><input type="checkbox" id="hideDone" />実施済みを非表示</label>
-    <div class="controls cycles" id="cycles"></div>
+    <label><input type="checkbox" id="hideDone" checked />実施済みを非表示</label>
+    <div class="cycles" id="cycles" role="group" aria-label="周期"></div>
 
     <div role="status" id="progressStatus"></div>
 
@@ -178,7 +177,6 @@ const select = document.querySelector<HTMLSelectElement>("#map")!;
 const questFilter = document.querySelector<HTMLInputElement>("#questFilter")!;
 const sortSelect = document.querySelector<HTMLSelectElement>("#sort")!;
 const cyclesWrap = document.querySelector<HTMLDivElement>("#cycles")!;
-const limitedOnly = document.querySelector<HTMLInputElement>("#limitedOnly")!;
 const meta = document.querySelector<HTMLDivElement>("#meta")!;
 const list = document.querySelector<HTMLUListElement>("#list")!;
 const expandBtn = document.getElementById("expandAll")!;
@@ -258,62 +256,31 @@ const cycleItems: { key: Cycle; label: string }[] = [
   { key: "monthly", label: "月次" },
   { key: "quarterly", label: "四半期" },
   { key: "yearly", label: "年次" },
-  { key: "unknown", label: "不明" },
 ];
 
-function renderCycleChecks() {
-  cyclesWrap.innerHTML = `
-    <div class="cycle-row">
-      <label class="cycle-all">
-        <input type="checkbox" id="cycleAll" />
-        <span>周期: 全て</span>
-      </label>
-      <div class="cycle-list">
-        ${cycleItems
-          .map(
-            (c) => `
-            <label class="cycle-item">
-              <input type="checkbox" class="cycle" value="${c.key}" ${c.key === "normal" ? "" : "checked"} />
-              <span>${c.label}</span>
-            </label>
-          `
-          )
-          .join("")}
-      </div>
-    </div>
-  `;
-
-  const all = document.querySelector<HTMLInputElement>("#cycleAll")!;
-  const checks = Array.from(document.querySelectorAll<HTMLInputElement>("input.cycle"));
-
-  function syncAllFromChecks() {
-    const allChecked = checks.every((x) => x.checked);
-    all.checked = allChecked;
-    all.indeterminate = !allChecked && checks.some((x) => x.checked);
-  }
-
-  syncAllFromChecks();
-
-  all.addEventListener("change", () => {
-    checks.forEach((x) => (x.checked = all.checked));
+const activeCycles = new Set(cycleItems.map(c => c.key));
+function renderCycleButtons() {
+  cyclesWrap.innerHTML = [ { key: "all", label: "全て" }, ...cycleItems ]
+    .map(c => `<button type="button" data-cycle="${c.key}" aria-pressed="true">${c.label}</button>`).join("");
+  cyclesWrap.addEventListener("click", event => {
+    const button = event.target;
+    if (!(button instanceof HTMLButtonElement)) return;
+    const key = button.dataset.cycle;
+    if (key === "all") {
+      if (activeCycles.size === cycleItems.length) activeCycles.clear();
+      else cycleItems.forEach(c => activeCycles.add(c.key));
+    } else {
+      const cycle = cycleItems.find(c => c.key === key)?.key;
+      if (!cycle) return;
+      if (activeCycles.has(cycle)) activeCycles.delete(cycle);
+      else activeCycles.add(cycle);
+    }
+    for (const item of cyclesWrap.querySelectorAll("button")) {
+      const pressed = item.dataset.cycle === "all" ? activeCycles.size === cycleItems.length : activeCycles.has(item.dataset.cycle as Cycle);
+      item.setAttribute("aria-pressed", String(pressed));
+    }
     renderResult();
   });
-
-  checks.forEach((c) =>
-    c.addEventListener("change", () => {
-      syncAllFromChecks();
-      renderResult();
-    })
-  );
-}
-
-function selectedCycles(): Set<Cycle> | null {
-  const checks = Array.from(document.querySelectorAll<HTMLInputElement>("input.cycle"));
-  const selected = checks.filter((x) => x.checked).map((x) => x.value as Cycle);
-
-  if (selected.length === checks.length) return null;
-
-  return new Set(selected);
 }
 
 // ---- Sorting helpers ----
@@ -337,7 +304,6 @@ function renderResult() {
   comparisonMap = mapId;
   comparison.hidden = !mapId;
   const qf = normalize(questFilter.value).toLowerCase();
-  const cycSet = selectedCycles();
 
   let qs: Quest[] = [];
 
@@ -347,10 +313,8 @@ function renderResult() {
     qs = (mapToQuests[mapId] ?? []).slice();
   }
 
-  if (limitedOnly.checked) {
-    qs = qs.filter((q) => q.is_limited);
-  } else if (cycSet !== null) {
-    qs = qs.filter((q) => cycSet.has((q.cycle ?? "unknown") as Cycle));
+  if (activeCycles.size !== cycleItems.length) {
+    qs = qs.filter(q => activeCycles.has(q.cycle ?? "unknown"));
   }
 
   if (qf) {
@@ -567,15 +531,11 @@ function scheduleReset() {
   setTimeout(scheduleReset, 86400000 - (Date.now() + 4 * 3600000) % 86400000);
 }
 scheduleReset();
-limitedOnly.addEventListener("change", () => {
-  cyclesWrap.classList.toggle("hidden", limitedOnly.checked);
-  renderResult();
-});
 select.addEventListener("change", renderResult);
 questFilter.addEventListener("input", renderResult);
 sortSelect.addEventListener("change", renderResult);
 
-renderCycleChecks();
+renderCycleButtons();
 renderSelect();
 
 setupBackup(questList, questMaps, q => periodKey(q.cycle, questResetMonth(q)), prefix, progressStatus, renderResult);

@@ -37,7 +37,8 @@ function cycleFor(row) {
   if (/マンスリー/.test(row.notes)) return 'monthly';
   if (/クォータリー/.test(row.notes)) return 'quarterly';
   if (/イヤーリー/.test(row.notes)) return 'yearly';
-  return 'normal';
+  if (/単発/.test(row.notes)) return 'normal';
+  return 'unknown';
 }
 function convert(row, ended = false) {
   if (!row.id || !row.title || !row.body) throw new Error('Incomplete wiki row');
