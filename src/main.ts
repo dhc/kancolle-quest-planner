@@ -80,7 +80,7 @@ function cycleLabel(c: Cycle): string {
     case "daily": return "日次";
     case "weekly": return "週次";
     case "monthly": return "月次";
-    case "quarterly": return "四半期";
+    case "quarterly": return "季次";
     case "yearly": return "年次";
     case "normal": return "単発";
     default: return "周期未確認";
@@ -254,7 +254,7 @@ const cycleItems: { key: Cycle; label: string }[] = [
   { key: "daily", label: "日次" },
   { key: "weekly", label: "週次" },
   { key: "monthly", label: "月次" },
-  { key: "quarterly", label: "四半期" },
+  { key: "quarterly", label: "季次" },
   { key: "yearly", label: "年次" },
 ];
 
